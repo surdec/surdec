@@ -4,377 +4,166 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ESP32-S3 RS485 Control Dashboard</title>
+  <title>SURDEC | Industrial IoT Dashboard</title>
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --green: #22c55e;
-      --red: #ef4444;
-      --amber: #f59e0b;
+      color-scheme: light;
+      --bg: #f4f6fa;
+      --surface: #fff;
+      --ink: #18263c;
+      --muted: #53647b;
+      --line: #dce4ee;
+      --blue: #1d51bb;
+      font: 15px/1.5 system-ui, sans-serif;
     }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-    }
-
-    body {
-      background: var(--bg);
-      color: var(--text);
-      padding: 16px;
-      max-width: 980px;
-      margin: 0 auto;
-    }
-
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 18px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    h1 {
-      font-size: 1.2rem;
-      font-weight: 700;
-    }
-
-    .badges {
-      display: flex;
-      gap: 8px;
-    }
-
-    .badge {
-      padding: 5px 10px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      background: #334155;
-      color: var(--muted);
-    }
-
-    .badge.ok {
-      background: rgba(34, 197, 94, 0.18);
-      color: var(--green);
-      border: 1px solid rgba(34, 197, 94, 0.4);
-    }
-
-    .badge.err {
-      background: rgba(239, 68, 68, 0.18);
-      color: var(--red);
-      border: 1px solid rgba(239, 68, 68, 0.4);
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-    }
-
-    .label {
-      font-size: 0.75rem;
-      color: var(--muted);
-      margin-bottom: 5px;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-    }
-
-    .value {
-      font-size: 1.55rem;
-      font-weight: 700;
-      color: var(--accent);
-    }
-
-    .unit {
-      font-size: 0.85rem;
-      color: var(--muted);
-      margin-left: 3px;
-    }
-
-    .sub-val {
-      font-size: 0.75rem;
-      color: var(--muted);
-      margin-top: 3px;
-    }
-
-    .chart-box {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 16px;
-    }
-
-    .chart-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-
-    .pills {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 0.85rem;
-    }
-
-    .pill-target {
-      color: var(--amber);
-      font-weight: 700;
-    }
-
-    .pill-rpm {
-      color: var(--green);
-      font-weight: 700;
-    }
-
-    .pill-pwm {
-      color: var(--accent);
-      font-weight: 700;
-    }
-
-    .btn-clear {
-      background: #334155;
-      color: var(--text);
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-size: 0.78rem;
-      border: none;
-      cursor: pointer;
-    }
-
-    .chart-wrap {
-      position: relative;
-      height: 210px;
-      width: 100%;
-    }
-
-    .control-box {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px;
-    }
-
-    .control-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    .mode-switch {
-      display: flex;
-      background: #0f172a;
-      padding: 4px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-    }
-
-    .mode-btn {
-      padding: 6px 12px;
-      border: none;
-      border-radius: 6px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
-      background: transparent;
-      color: var(--muted);
-    }
-
-    .mode-btn.active {
-      background: var(--accent);
-      color: #082f49;
-    }
-
-    .slider-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-
-    input[type="range"] {
-      flex: 1;
-      accent-color: var(--accent);
-      height: 6px;
-      cursor: pointer;
-    }
-
-    .pwm-tag {
-      min-width: 95px;
-      text-align: right;
-      font-weight: 700;
-      color: var(--amber);
-    }
-
-    .btn-group {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 10px;
-    }
-
-    button.ctrl {
-      padding: 12px;
-      border: none;
-      border-radius: 10px;
-      font-size: 0.92rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: opacity 0.15s;
-    }
-
-    button.ctrl:active {
-      opacity: 0.8;
-    }
-
-    .btn-fwd {
-      background: var(--green);
-      color: #052e16;
-    }
-
-    .btn-rev {
-      background: var(--accent);
-      color: #082f49;
-    }
-
-    .btn-stop {
-      background: var(--red);
-      color: #fff;
-    }
-
-    .status-line {
-      margin-top: 12px;
-      font-size: 0.82rem;
-      color: var(--muted);
-      text-align: center;
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { scroll-padding-top: 16px; }
+    body { margin: 0; background: var(--bg); color: var(--ink); }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(25px, 4vw, 38px); letter-spacing: -.035em; }
+    h2 { font-size: 19px; }
+    h3 { font-size: 15px; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    :focus-visible { outline: 3px solid #3676ef; outline-offset: 3px; }
+    .topbar { background: #12223b; color: #fff; }
+    .topbar-inner, main { width: min(1440px, 100%); margin: auto; padding-inline: clamp(16px, 3vw, 36px); }
+    .topbar-inner, .row, .sectionhead, .chart-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+    .topbar-inner { min-height: 60px; padding-block: 10px; }
+    .brand { font-size: 19px; font-weight: 800; letter-spacing: .055em; }
+    nav { display: flex; flex-wrap: wrap; gap: 4px; }
+    nav a { color: #e1ecff; padding: 6px 10px; border-radius: 6px; text-decoration: none; }
+    nav a:hover { background: #233b5e; }
+    main { padding-block: 24px 40px; }
+    header { margin-bottom: 18px; }
+    .muted, .sectionhead > span, .status-line { color: var(--muted); font-size: 13px; }
+    .badges, .pills, .mode-switch, .btn-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .badge { display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 10px; background: #e9eef5; color: #3d506a; font-size: 12px; font-weight: 700; }
+    .badge.ok { background: #dcefe6; color: #13543b; }
+    .badge.err { background: #fbe5e7; color: #8a2934; }
+    section { margin-top: 22px; }
+    .sectionhead { margin-bottom: 10px; }
+    .grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+    .card, .chart-box, .control-box { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 15px; min-width: 0; }
+    .sensor { border-top: 3px solid #adc3ee; }
+    .sensor.motor { border-top-color: #16845c; }
+    .label, .sub-val { color: var(--muted); font-size: 12px; }
+    .value { display: flex; align-items: baseline; gap: 4px; margin-block: 3px; color: var(--blue); font-size: 26px; font-weight: 750; font-variant-numeric: tabular-nums; }
+    .motor .value { color: #136849; }
+    .unit { font-size: 12px; font-weight: 600; }
+    .stale .value, .stale .sub-val { color: var(--muted); }
+    .control-box { display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px; }
+    .controls, .diagnostics { display: grid; align-content: start; gap: 10px; min-width: 0; }
+    .diagnostics { border-left: 1px solid var(--line); padding-left: 18px; }
+    .slider-row { display: grid; grid-template-columns: auto minmax(60px, 1fr) auto; align-items: center; gap: 10px; }
+    input[type=range] { width: 100%; accent-color: var(--blue); }
+    .pwm-tag { min-width: 7ch; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+    button { border: 1px solid var(--line); border-radius: 7px; background: #f4f7fc; color: var(--ink); padding: 7px 11px; font-weight: 650; }
+    button:hover:not(:disabled) { filter: brightness(.94); }
+    .mode-btn.active, .btn-fwd, .btn-rev { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn-stop { background: #a52337; border-color: #a52337; color: #fff; }
+    #resetFaultButton { justify-self: start; }
+    #motorFault, #mbDiag { overflow-wrap: anywhere; }
+    .notice { color: var(--muted); font-size: 12px; margin-top: 8px; }
+    .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .chart-header { margin-bottom: 8px; }
+    .pills { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .chart-wrap { position: relative; height: clamp(200px, 28vw, 300px); }
+    #lastUpdate { font-variant-numeric: tabular-nums; }
+    @media (max-width: 1040px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 760px) {
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .control-box, .charts { grid-template-columns: 1fr; }
+      .diagnostics { border-left: 0; border-top: 1px solid var(--line); padding: 12px 0 0; }
     }
   </style>
 </head>
-
 <body>
-  <header>
-    <h1>ESP32-S3 RS485 — Giám Sát & Điều Khiển</h1>
-    <div class="badges">
-      <span id="cloudBadge" class="badge err">Cloud: Đang kết nối...</span>
-      <span id="rs485Badge" class="badge">RS485: Chờ dữ liệu</span>
-    </div>
-  </header>
-
-  <div class="grid">
-    <div class="card">
-      <div class="label">Điện áp (INA219)</div>
-      <div class="value"><span id="volt">--</span><span class="unit">V</span></div>
-    </div>
-    <div class="card">
-      <div class="label">Dòng tải (INA219)</div>
-      <div class="value"><span id="curr">--</span><span class="unit">mA</span></div>
-    </div>
-    <div class="card">
-      <div class="label">Tốc độ thực tế</div>
-      <div class="value" style="color: var(--green);"><span id="rpmCard">0.0</span><span class="unit">RPM</span></div>
-      <div class="sub-val">Encoder: <span id="enc">0</span> xung/s</div>
-    </div>
-    <div class="card">
-      <div class="label">Nhiệt độ (AHT10)</div>
-      <div class="value"><span id="temp">--</span><span class="unit">°C</span></div>
-    </div>
-    <div class="card">
-      <div class="label">Độ ẩm (AHT10)</div>
-      <div class="value"><span id="hum">--</span><span class="unit">%</span></div>
-    </div>
-    <div class="card">
-      <div class="label">Analog (GPIO 1)</div>
-      <div class="value"><span id="adc">--</span><span class="unit">V</span></div>
+  <div class="topbar">
+    <div class="topbar-inner">
+      <strong class="brand">SURDEC</strong>
+      <nav aria-label="Điều hướng">
+        <a href="#overview">Tổng quan</a>
+        <a href="#control">Điều khiển</a>
+        <a href="#trends">Đồ thị</a>
+      </nav>
     </div>
   </div>
-
-  <!-- BIEU DO 1: TARGET RPM VS REAL RPM -->
-  <div class="chart-box">
-    <div class="chart-header">
-      <strong>1. Đồ thị Tốc độ: Target RPM vs Real RPM</strong>
-      <div class="pills">
-        <span class="pill-target">Target: <span id="targetRpmDisp">0.0</span> RPM</span>
-        <span>|</span>
-        <span class="pill-rpm">Real: <span id="realRpmDisp">0.0</span> RPM</span>
-        <button class="btn-clear" onclick="clearCharts()">Xóa đồ thị</button>
+  <main>
+    <header class="row">
+      <div><h1>Giám sát động cơ</h1><p id="lastUpdate" class="muted">Chưa nhận dữ liệu từ Main</p></div>
+      <div class="badges">
+        <span id="cloudBadge" class="badge">MQTT: Đang kết nối</span>
+        <span id="mainBadge" class="badge">Main: —</span>
+        <span id="rs485Badge" class="badge">RS485: —</span>
       </div>
-    </div>
-    <div class="chart-wrap">
-      <canvas id="rpmChart"></canvas>
-    </div>
-  </div>
-
-  <!-- BIEU DO 2: TARGET PWM VS REAL PWM -->
-  <div class="chart-box">
-    <div class="chart-header">
-      <strong>2. Đồ thị Xung điều khiển: Target PWM vs Real PWM</strong>
-      <div class="pills">
-        <span class="pill-target">Target: <span id="targetPwmDisp">0</span></span>
-        <span>|</span>
-        <span class="pill-pwm">Real: <span id="realPwmDisp">0</span></span>
+    </header>
+    <section id="overview">
+      <div class="sectionhead"><h2>Thông số vận hành</h2><span id="freshness">Chờ dữ liệu</span></div>
+      <div class="grid">
+        <div class="card sensor motor"><div class="label">Tốc độ thực tế</div><div class="value"><span id="rpmCard">—</span><span class="unit">RPM</span></div><div class="sub-val">Encoder <span id="enc">—</span> xung/s</div></div>
+        <div class="card sensor"><div class="label">Điện áp · INA219</div><div class="value"><span id="volt">—</span><span class="unit">V</span></div></div>
+        <div class="card sensor"><div class="label">Dòng tải · INA219</div><div class="value"><span id="curr">—</span><span class="unit">mA</span></div></div>
+        <div class="card sensor"><div class="label">Nhiệt độ · AHT10</div><div class="value"><span id="temp">—</span><span class="unit">°C</span></div></div>
+        <div class="card sensor"><div class="label">Độ ẩm · AHT10</div><div class="value"><span id="hum">—</span><span class="unit">% RH</span></div></div>
+        <div class="card sensor"><div class="label">Analog · GPIO1</div><div class="value"><span id="adc">—</span><span class="unit">V</span></div></div>
       </div>
-    </div>
-    <div class="chart-wrap">
-      <canvas id="pwmChart"></canvas>
-    </div>
-  </div>
-
-  <div class="control-box">
-    <div class="control-header">
-      <strong>Điều khiển động cơ GA25 (BTS7960)</strong>
-      <div class="mode-switch">
-        <button id="btnModePwm" class="mode-btn active" onclick="setControlMode('PWM')">Chế độ PWM</button>
-        <button id="btnModePid" class="mode-btn" onclick="setControlMode('PID')">PID Tốc độ (RPM)</button>
+    </section>
+    <section id="control">
+      <div class="sectionhead"><h2>Điều khiển động cơ</h2><span>Chế độ thực tế <b id="actualMode">—</b></span></div>
+      <div class="control-box">
+        <div class="controls">
+          <div class="mode-switch">
+            <button id="btnModePwm" class="mode-btn active" onclick="setControlMode('PWM')">Chế độ PWM</button>
+            <button id="btnModePid" class="mode-btn" onclick="setControlMode('PID')">PID tốc độ</button>
+          </div>
+          <div class="slider-row">
+            <label id="sliderLabel" for="ctrlSlider">Mức PWM đặt</label>
+            <input type="range" id="ctrlSlider" min="0" max="255" value="150" oninput="onSliderChange(this.value)" />
+            <span class="pwm-tag" id="sliderVal">150 / 255</span>
+          </div>
+          <div class="btn-group">
+            <button class="ctrl btn-fwd" onclick="sendMotor(1)" disabled>Quay thuận</button>
+            <button class="ctrl btn-rev" onclick="sendMotor(-1)" disabled>Quay ngược</button>
+            <button class="ctrl btn-stop" onclick="sendMotor(0)" disabled>Dừng động cơ</button>
+          </div>
+          <p id="commandStatus" class="status-line" role="status">Bấm nút quay để áp dụng mức đặt.</p>
+        </div>
+        <div class="diagnostics">
+          <div>Trạng thái Main <strong id="motorState" class="badge">—</strong></div>
+          <div class="status-line" id="motorFault" role="status">Chờ dữ liệu trạng thái</div>
+          <button class="ctrl" id="resetFaultButton" onclick="requestFaultReset()" hidden disabled>Xác nhận xóa lỗi</button>
+          <div class="status-line" id="pidError">Sai lệch PID —</div>
+          <div class="status-line" id="mbDiag">Modbus: chờ dữ liệu</div>
+        </div>
       </div>
-    </div>
-
-    <div class="slider-row">
-      <span id="sliderLabel" style="font-size: 0.85rem; color: var(--muted);">Mức PWM đặt:</span>
-      <input type="range" id="ctrlSlider" min="0" max="255" value="150" oninput="onSliderChange(this.value)" />
-      <span class="pwm-tag" id="sliderVal">150 / 255</span>
-    </div>
-
-    <div class="btn-group">
-      <button class="ctrl btn-fwd" onclick="sendMotor(1)">▶ Quay Thuận</button>
-      <button class="ctrl btn-stop" onclick="sendMotor(0)">■ Dừng Khẩn</button>
-      <button class="ctrl btn-rev" onclick="sendMotor(-1)">◀ Quay Ngược</button>
-    </div>
-
-    <div class="status-line" id="lastUpdate">Chưa nhận gói tin nào từ ESP32-S3 Main...</div>
-  </div>
-
-  <script>
+      <p class="notice">Lệnh dừng qua MQTT không thay thế nút dừng khẩn phần cứng.</p>
+    </section>
+    <section id="trends">
+      <div class="sectionhead"><h2>Đồ thị vận hành</h2><div class="pills"><span>50 mẫu gần nhất</span><button onclick="clearCharts()">Xóa đồ thị</button></div></div>
+      <div class="charts">
+        <div class="chart-box">
+          <div class="chart-header"><h3>Tốc độ · RPM</h3><div class="pills"><span><span id="targetRpmLabel">Đặt</span> <b id="targetRpmDisp">—</b></span><span>Thực tế <b id="realRpmDisp">—</b></span></div></div>
+          <div class="chart-wrap"><canvas id="rpmChart" aria-label="Đồ thị tốc độ" role="img"></canvas></div>
+        </div>
+        <div class="chart-box">
+          <div class="chart-header"><h3>Đầu ra PWM</h3><div class="pills"><span>Đặt <b id="targetPwmDisp">—</b></span><span>Thực tế <b id="realPwmDisp">—</b></span></div></div>
+          <div class="chart-wrap"><canvas id="pwmChart" aria-label="Đồ thị PWM" role="img"></canvas></div>
+        </div>
+      </div>
+    </section>
+  </main>
+<script>
     const TOPIC_TELEMETRY = "tung_esp32s3_rs485/telemetry";
     const TOPIC_CONTROL = "tung_esp32s3_rs485/control";
     const MAX_POINTS = 50;
 
     function createDualChart(canvasId, targetLabel, realLabel, realColor, realBg, yMin, yMax, step) {
+      if (typeof Chart !== "function") return null;
       const ctx = document.getElementById(canvasId).getContext("2d");
       return new Chart(ctx, {
         type: "line",
@@ -384,7 +173,7 @@
             {
               label: targetLabel,
               data: [],
-              borderColor: "#f59e0b",
+              borderColor: "#a75b12",
               borderWidth: 2,
               borderDash: [6, 4],
               stepped: true,
@@ -397,8 +186,8 @@
               borderColor: realColor,
               backgroundColor: realBg,
               borderWidth: 2.5,
-              tension: 0.25,
-              pointRadius: 1.5,
+              tension: 0.12,
+              pointRadius: 0,
               fill: true
             }
           ]
@@ -410,34 +199,48 @@
           interaction: { mode: "index", intersect: false },
           scales: {
             x: {
-              ticks: { color: "#94a3b8", maxTicksLimit: 8 },
-              grid: { color: "rgba(51, 65, 85, 0.4)" }
+              ticks: { color: "#53647b", maxTicksLimit: 8 },
+              grid: { color: "#e8edf5" }
             },
             y: {
               min: yMin,
               max: yMax,
-              ticks: { color: "#94a3b8", stepSize: step },
-              grid: { color: "rgba(51, 65, 85, 0.5)" }
+              ticks: { color: "#53647b", stepSize: step },
+              grid: { color: "#dce4ee" }
             }
           },
           plugins: {
-            legend: { labels: { color: "#f8fafc", boxWidth: 16, font: { size: 12 } } }
+            legend: { labels: { color: "#34465d", boxWidth: 16, font: { size: 12 } } }
           }
         }
       });
     }
 
     const rpmChart = createDualChart(
-      "rpmChart", "Target RPM (Đặt)", "Real RPM (Thực tế)",
-      "#22c55e", "rgba(34, 197, 94, 0.14)", -320, 320, 80
+      "rpmChart", "RPM đặt (PID)", "RPM thực tế",
+      "#16845c", "rgba(34, 197, 94, 0.14)", -320, 320, 80
     );
 
     const pwmChart = createDualChart(
-      "pwmChart", "Target PWM (Đặt)", "Real PWM (Thực tế)",
-      "#38bdf8", "rgba(56, 189, 248, 0.14)", -260, 260, 65
+      "pwmChart", "PWM đặt", "PWM thực tế",
+      "#1d51bb", "rgba(56, 189, 248, 0.14)", -260, 260, 65
     );
 
+    let chartFrame = null;
+
+    function scheduleCharts() {
+      if (chartFrame !== null || document.hidden || (!rpmChart && !pwmChart)) return;
+      chartFrame = requestAnimationFrame(() => {
+        chartFrame = null;
+        rpmChart?.update("none");
+        pwmChart?.update("none");
+      });
+    }
+
+    document.addEventListener("visibilitychange", scheduleCharts);
+
     function appendChartData(chart, label, tVal, rVal) {
+      if (!chart) return;
       chart.data.labels.push(label);
       chart.data.datasets[0].data.push(tVal);
       chart.data.datasets[1].data.push(rVal);
@@ -446,21 +249,76 @@
         chart.data.datasets[0].data.shift();
         chart.data.datasets[1].data.shift();
       }
-      chart.update();
+      scheduleCharts();
     }
 
     function clearCharts() {
-      [rpmChart, pwmChart].forEach(c => {
+      [rpmChart, pwmChart].filter(Boolean).forEach(c => {
         c.data.labels = [];
         c.data.datasets[0].data = [];
         c.data.datasets[1].data = [];
-        c.update();
+        scheduleCharts();
       });
     }
 
     // Quan ly che do PWM / PID RPM
     let uiMode = "PWM";
-    let currentDir = 0;
+    let lastPacket = 0;
+    let remoteOnline = false;
+    let actualMode = null;
+    let motorState = null;
+    let motorFault = null;
+    let sensorPacket = null;
+    let pidError = null;
+
+    const sensorFields = [
+      ["volt", 2, 2, 0, 26],
+      ["curr", 1, 2, -3200, 3200],
+      ["temp", 1, 1, -40, 85],
+      ["hum", 1, 1, 0, 100],
+      ["adc", 2, 4, 0, 3.3],
+    ];
+    const faultLabels = [
+      [0x01, "Mất hoặc cũ dữ liệu Modbus"],
+      [0x02, "Dữ liệu cảm biến không hợp lệ"],
+      [0x04, "Không có xung encoder"],
+      [0x08, "Quá dòng"],
+      [0x10, "Bỏ lỡ chu kỳ điều khiển"],
+    ];
+
+    function telemetryLive() {
+      return client.connected && lastPacket > 0 && Date.now() - lastPacket <= 3500;
+    }
+
+    function canRun() {
+      return telemetryLive() && remoteOnline && sensorPacket?.freshness === "VALID" &&
+        motorFault === 0 && ["READY", "RUN"].includes(motorState);
+    }
+
+    function canResetFault() {
+      return telemetryLive() && remoteOnline && sensorPacket?.freshness === "VALID" &&
+        sensorPacket.sensor_flags === 0 && motorState === "SAFE_STATE" &&
+        motorFault > 0 && sensorPacket.enc === 0 && sensorPacket.real_pwm === 0 &&
+        Math.abs(sensorPacket.real_rpm) < 0.5;
+    }
+
+    let resetRequestedAt = null;
+
+    function requestFaultReset() {
+      if (!canResetFault() || resetRequestedAt !== null) return;
+      resetRequestedAt = Date.now();
+      client.publish(TOPIC_CONTROL, "RESET", { retain: false });
+      document.getElementById("commandStatus").textContent = "Đã gửi yêu cầu xóa lỗi. Đang chờ Main xác nhận.";
+      refreshStatus();
+    }
+
+    function sensorText(field, precision, flag, min, max, live) {
+      const packet = sensorPacket;
+      if (!live || !remoteOnline || !packet || !["VALID", "INVALID"].includes(packet.freshness)) return "—";
+      if (!Number.isInteger(packet.sensor_flags) || (packet.sensor_flags & flag)) return "—";
+      const value = packet[field];
+      return Number.isFinite(value) && value >= min && value <= max ? value.toFixed(precision) : "—";
+    }
 
     function setControlMode(mode) {
       uiMode = mode;
@@ -479,18 +337,15 @@
         slider.value = 150;
         document.getElementById("sliderVal").textContent = "150 RPM";
       }
-      if (currentDir !== 0) sendMotor(currentDir);
     }
 
     function onSliderChange(val) {
       document.getElementById("sliderVal").textContent = (uiMode === "PWM") ? `${val} / 255` : `${val} RPM`;
-      if (currentDir !== 0) sendMotor(currentDir);
+      document.getElementById("commandStatus").textContent = "Bấm nút quay để áp dụng mức đặt mới.";
     }
 
     // Ket noi MQTT Cloud
-    const brokerUrl = (location.protocol === "https:")
-      ? "wss://broker.hivemq.com:8884/mqtt"
-      : "ws://broker.hivemq.com:8000/mqtt";
+    const brokerUrl = "wss://broker.hivemq.com:8884/mqtt";
 
     const client = mqtt.connect(brokerUrl, {
       clientId: "WebDash_" + Math.random().toString(16).substring(2, 8),
@@ -500,71 +355,131 @@
 
     client.on("connect", () => {
       const badge = document.getElementById("cloudBadge");
-      badge.textContent = "Cloud: Đã kết nối";
+      badge.textContent = "MQTT: Đã kết nối";
       badge.className = "badge ok";
-      client.subscribe(TOPIC_TELEMETRY);
+      client.subscribe(TOPIC_TELEMETRY); refreshStatus();
     });
 
     client.on("close", () => {
       const badge = document.getElementById("cloudBadge");
-      badge.textContent = "Cloud: Mất kết nối";
+      badge.textContent = "MQTT: Mất kết nối";
       badge.className = "badge err";
+      lastPacket = 0;
+      refreshStatus();
     });
 
-    client.on("message", (topic, message) => {
-      if (topic !== TOPIC_TELEMETRY) return;
+    client.on("message", (topic, message, packet) => {
+      if (topic !== TOPIC_TELEMETRY || packet?.retain) return;
       try {
         const d = JSON.parse(message.toString());
-        document.getElementById("volt").textContent = Number(d.volt).toFixed(2);
-        document.getElementById("curr").textContent = Number(d.curr).toFixed(1);
+        if (!d || ![d.volt,d.curr,d.enc,d.temp,d.hum,d.adc,d.real_rpm,d.real_pwm,d.target_rpm,d.target_pwm].every(v => typeof v === 'number' && Number.isFinite(v))) return;
+        lastPacket = Date.now();
+        remoteOnline = d.rs485 === 1;
+        actualMode = d.mode;
+        motorState = d.motor_state;
+        motorFault = Number.isInteger(d.motor_fault) && d.motor_fault >= 0 ? d.motor_fault : null;
+        sensorPacket = d;
+        document.getElementById("mbDiag").textContent =
+          `Modbus: ${d.freshness ?? "—"} | TX ${d.mb_tx ?? "—"} | Timeout ${d.mb_timeout ?? "—"} | CRC ${d.mb_crc ?? "—"} | Exception ${d.mb_exception ?? "—"} | Recovery ${d.mb_recovery ?? "—"}`;
         document.getElementById("enc").textContent = d.enc;
-        document.getElementById("temp").textContent = Number(d.temp).toFixed(1);
-        document.getElementById("hum").textContent = Number(d.hum).toFixed(1);
-        document.getElementById("adc").textContent = Number(d.adc).toFixed(2);
 
         const targetRpm = Number(d.target_rpm ?? 0);
         const realRpm = Number(d.real_rpm ?? 0);
         const targetPwm = Number(d.target_pwm ?? 0);
         const realPwm = Number(d.real_pwm ?? 0);
 
+        pidError = actualMode === 1 ? targetRpm - realRpm : null;
         document.getElementById("rpmCard").textContent = realRpm.toFixed(1);
+        document.getElementById("targetRpmLabel").textContent = actualMode === 1 ? "Đặt" : "Quy đổi từ PWM";
         document.getElementById("targetRpmDisp").textContent = targetRpm.toFixed(1);
         document.getElementById("realRpmDisp").textContent = realRpm.toFixed(1);
         document.getElementById("targetPwmDisp").textContent = targetPwm;
         document.getElementById("realPwmDisp").textContent = realPwm;
 
         const nowStr = new Date().toLocaleTimeString("vi-VN", { hour12: false });
-        appendChartData(rpmChart, nowStr, targetRpm, realRpm);
+        appendChartData(rpmChart, nowStr, actualMode === 1 ? targetRpm : null, realRpm);
         appendChartData(pwmChart, nowStr, targetPwm, realPwm);
 
-        const rsBadge = document.getElementById("rs485Badge");
-        if (d.rs485 === 1) {
-          rsBadge.textContent = "RS485: ONLINE";
-          rsBadge.className = "badge ok";
-        } else {
-          rsBadge.textContent = "RS485: OFFLINE";
-          rsBadge.className = "badge err";
-        }
-
-        document.getElementById("lastUpdate").textContent =
-          "Cập nhật lúc: " + new Date().toLocaleTimeString();
+        document.getElementById("lastUpdate").textContent = "Cập nhật lúc " + nowStr;
+        refreshStatus();
       } catch (e) {
         console.error(e);
       }
     });
 
     function sendMotor(dir) {
-      currentDir = dir;
-      const val = parseInt(document.getElementById("ctrlSlider").value, 10);
-      if (dir === 0 || val === 0) {
-        currentDir = 0;
-        client.publish(TOPIC_CONTROL, "STOP");
-      } else {
-        const signedVal = dir * val;
-        client.publish(TOPIC_CONTROL, (uiMode === "PWM" ? "PWM:" : "RPM:") + signedVal);
+      const status = document.getElementById("commandStatus");
+      const value = Number(document.getElementById("ctrlSlider").value);
+      const stop = dir === 0 || value === 0;
+      if (!client.connected || (!stop && !canRun())) {
+        status.textContent = "Lệnh chưa gửi. Kiểm tra kết nối và trạng thái Main.";
+        return;
       }
+      const command = stop ? "STOP" : `${uiMode === "PWM" ? "PWM" : "RPM"}:${dir * value}`;
+      client.publish(TOPIC_CONTROL, command, { retain: false });
+      status.textContent = `Đã gửi yêu cầu ${command}. Xem trạng thái Main để xác nhận.`;
     }
-  </script>
-</body>
 
-</html>
+    let renderedLive = null;
+
+    function refreshStatus() {
+      const live = telemetryLive();
+      renderedLive = live;
+      const allowed = canRun();
+      const status = (id, label, ok) => {
+        const element = document.getElementById(id);
+        element.textContent = label;
+        element.className = `badge ${ok ? "ok" : "err"}`;
+      };
+      status("mainBadge", live ? "Main: Online" : "Main: Offline", live);
+      status("rs485Badge", live ? (remoteOnline ? "RS485: ONLINE" : "RS485: OFFLINE") : "RS485: —", live && remoteOnline);
+      const knownState = live && ["INIT", "READY", "RUN", "FAULT", "SAFE_STATE"].includes(motorState);
+      status("motorState", knownState ? motorState : "—", knownState && motorFault === 0 && allowed);
+      const latched = knownState && ["FAULT", "SAFE_STATE"].includes(motorState);
+      const resetButton = document.getElementById("resetFaultButton");
+      if (resetRequestedAt !== null) {
+        const confirmed = live && motorState === "READY" && motorFault === 0;
+        if (confirmed || !live || Date.now() - resetRequestedAt >= 3500) {
+          document.getElementById("commandStatus").textContent = confirmed
+            ? "Main đã xóa lỗi và về READY."
+            : "Chưa nhận được xác nhận xóa lỗi từ Main.";
+          resetRequestedAt = null;
+        }
+      }
+      resetButton.hidden = !latched;
+      resetButton.disabled = !canResetFault() || resetRequestedAt !== null;
+      const faults = faultLabels.filter(([bit]) => motorFault & bit).map(([, label]) => label);
+      if (motorFault > 0 && (motorFault & ~0x1f)) faults.push(`Mã lỗi 0x${motorFault.toString(16)}`);
+      document.getElementById("motorFault").textContent = !knownState
+        ? "Chưa có trạng thái Main"
+        : latched ? `${faults.join(" · ") || "Main đang khóa lỗi"}. ${canResetFault()
+          ? "Có thể gửi yêu cầu xóa lỗi."
+          : "Chờ RS485 và cảm biến ổn định, trục dừng hẳn."}`
+        : faults.join(" · ") || (!allowed ? "Đang chờ dữ liệu hợp lệ" : "Không có lỗi");
+      document.getElementById("actualMode").textContent = live && [0, 1].includes(actualMode) ? (actualMode === 1 ? "PID" : "PWM") : "—";
+      document.getElementById("pidError").textContent =
+        `Sai lệch PID ${live && pidError !== null ? `${pidError.toFixed(1)} RPM` : "—"}`;
+      document.getElementById("freshness").textContent = live
+        ? (sensorPacket?.freshness === "VALID" ? "Đang nhận dữ liệu" : "Dữ liệu Remote cũ hoặc không hợp lệ")
+        : "Dữ liệu chưa có hoặc đã cũ";
+
+      for (const field of sensorFields) {
+        const element = document.getElementById(field[0]);
+        element.textContent = sensorText(...field, live);
+        element.closest(".sensor").classList.toggle("stale", element.textContent === "—");
+      }
+      document.querySelector(".sensor.motor").classList.toggle("stale", !live);
+      if (!live) {
+        for (const id of ["rpmCard", "enc", "targetRpmDisp", "realRpmDisp", "targetPwmDisp", "realPwmDisp"]) {
+          document.getElementById(id).textContent = "—";
+        }
+      }
+      document.querySelector(".btn-fwd").disabled = !allowed;
+      document.querySelector(".btn-rev").disabled = !allowed;
+      document.querySelector(".btn-stop").disabled = !client.connected;
+    }
+    setInterval(() => {
+      if (telemetryLive() !== renderedLive || resetRequestedAt !== null) refreshStatus();
+    }, 500);
+    refreshStatus();
+</script></body></html>

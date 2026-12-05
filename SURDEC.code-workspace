@@ -1,0 +1,22 @@
+{
+  "folders": [
+    {
+      "name": "Main Node",
+      "path": "firmware/main_node"
+    },
+    {
+      "name": "Remote Node",
+      "path": "firmware/remote_node"
+    },
+    {
+      "name": "SURDEC",
+      "path": "."
+    }
+  ],
+  "extensions": {
+    "recommendations": [
+      "platformio.platformio-ide",
+      "ritwickdey.LiveServer"
+    ]
+  }
+}
